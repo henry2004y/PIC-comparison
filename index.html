@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Guide to PIC Solvers</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Slate & Sky -->
+    <!-- Application Structure Plan: The application is designed as a single-page educational journey. It starts with a high-level introduction (the 'why'), then moves to an interactive core where users can directly compare the three solver methods using a tabbed interface. This structure was chosen to allow users to focus on one concept at a time while making comparison easy and intuitive. It avoids overwhelming the user with all information at once. The journey concludes with a quantitative visualization of the key trade-offs (stability vs. cost), solidifying the concepts in a practical context. This user flow—from general concept to specific details to practical application—is a proven pedagogical structure for complex topics. -->
+    <!-- Visualization & Content Choices: 
+        1. Report Info: Core differences between solvers. Goal: Compare. Viz/Presentation: Tabbed content sections. Interaction: User clicks tabs to switch solver details. Justification: Prevents information overload, focuses user attention, and facilitates direct comparison. Library/Method: Vanilla JS for tab switching logic.
+        2. Report Info: Mathematical principles. Goal: Inform. Viz/Presentation: Custom-styled formula blocks using HTML/Tailwind for clarity. Interaction: Static display. Justification: Math needs to be presented clearly and accurately without distraction. Library/Method: HTML/CSS.
+        3. Report Info: Algorithm flow. Goal: Organize. Viz/Presentation: Numbered lists styled as flowcharts with HTML/Tailwind. Interaction: Static display. Justification: A simple, clean visual flow is more effective than a complex diagram for understanding the basic steps. Library/Method: HTML/CSS.
+        4. Report Info: Stability vs. Computational Cost trade-off. Goal: Compare/Analyze. Viz/Presentation: Grouped Bar Chart. Interaction: Hovering over bars reveals tooltips with specific values and context. Justification: A chart provides an immediate, quantitative comparison of the central trade-off, making an abstract concept concrete. Library/Method: Chart.js (Canvas).
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+            color: #1e293b; /* slate-800 */
+        }
+        .active-tab {
+            background-color: #0284c7; /* sky-600 */
+            color: white;
+            border-color: #0284c7; /* sky-600 */
+        }
+        .inactive-tab {
+            background-color: white;
+            color: #334155; /* slate-700 */
+            border-color: #cbd5e1; /* slate-300 */
+        }
+        .formula-box {
+            background-color: #f1f5f9; /* slate-100 */
+            border-left: 4px solid #0ea5e9; /* sky-500 */
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.1rem;
+            overflow-x: auto;
+            color: #0f172a; /* slate-900 */
+            line-height: 2;
+        }
+        .math-var { font-style: italic; }
+        .math-sup { vertical-align: super; font-size: 0.8em; }
+        .math-sub { vertical-align: sub; font-size: 0.8em; }
+        .pro-con-list li {
+            display: flex;
+            align-items: start;
+            margin-bottom: 0.75rem;
+        }
+        .pro-con-list .icon {
+            flex-shrink: 0;
+            width: 1.5rem;
+            height: 1.5rem;
+            margin-right: 0.75rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+        }
+        .pro-icon { background-color: #22c55e; /* green-500 */ }
+        .con-icon { background-color: #ef4444; /* red-500 */ }
+        .flow-step {
+            display: flex;
+            align-items: center;
+            padding: 1rem;
+            border: 1px solid #e2e8f0; /* slate-200 */
+            border-radius: 0.5rem;
+            margin-bottom: 0.75rem;
+            background-color: white;
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+        }
+        .flow-number {
+            background-color: #0ea5e9; /* sky-500 */
+            color: white;
+            border-radius: 50%;
+            width: 2rem;
+            height: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+            margin-right: 1rem;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+            <h1 class="text-3xl font-bold leading-tight text-slate-900">Particle-in-Cell Solvers: An Interactive Guide</h1>
+            <p class="mt-2 text-slate-600">Explore the core differences between explicit, implicit, and semi-implicit methods in plasma simulation.</p>
+        </div>
+    </header>
+
+    <main class="py-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <section id="introduction" class="bg-white p-8 rounded-lg shadow-md mb-10">
+                <h2 class="text-2xl font-bold text-slate-800 mb-4">Why Do Solvers Matter?</h2>
+                <p class="text-slate-600 leading-relaxed">
+                    In Particle-in-Cell (PIC) simulations, we track the motion of millions of charged particles as they interact with electromagnetic fields on a grid. A "solver" is the numerical engine that advances the simulation forward in time. The choice of solver is a fundamental trade-off between computational speed, accuracy, and numerical stability. This guide explores the three main families of solvers, helping you understand how they work and why you might choose one over another.
+                </p>
+            </section>
+
+            <section id="solver-comparison">
+                <div class="mb-6 flex flex-wrap justify-center items-center gap-2 md:gap-4 border-b border-slate-200 pb-4">
+                    <button data-tab="explicit" class="tab-button active-tab text-sm md:text-base font-semibold py-2 px-4 rounded-md transition-all duration-200 ease-in-out border-2">
+                        Explicit Solvers
+                    </button>
+                    <button data-tab="implicit" class="tab-button inactive-tab text-sm md:text-base font-semibold py-2 px-4 rounded-md transition-all duration-200 ease-in-out border-2">
+                        Implicit Solvers
+                    </button>
+                    <button data-tab="semi-implicit" class="tab-button inactive-tab text-sm md:text-base font-semibold py-2 px-4 rounded-md transition-all duration-200 ease-in-out border-2">
+                        Semi-Implicit Solvers
+                    </button>
+                </div>
+
+                <div id="tab-content" class="bg-white p-6 md:p-8 rounded-lg shadow-md">
+                    
+                    <article id="explicit" class="tab-pane active">
+                        <h3 class="text-2xl font-bold text-sky-700 mb-4">Explicit Method (e.g., Leapfrog)</h3>
+                        <p class="mb-6 text-slate-600">Explicit methods are the most straightforward. They calculate the state of the system at the next time step (t + Δt) using only information from the current time step (t). It's like taking a single, direct "leap" forward in time, hence the common name "leapfrog" for the standard algorithm.</p>
+                        
+                        <div class="grid md:grid-cols-2 gap-8">
+                            <div>
+                                <h4 class="text-lg font-semibold mb-3">Mathematical Principle</h4>
+                                <div class="formula-box">
+                                    <span class="math-var">v</span><span class="math-sup">n+1/2</span> = <span class="math-var">v</span><span class="math-sup">n-1/2</span> + (<span class="math-var">q</span>/<span class="math-var">m</span>) * <span class="math-var">E</span><span class="math-sup">n</span> * Δ<span class="math-var">t</span><br>
+                                    <span class="math-var">x</span><span class="math-sup">n+1</span> = <span class="math-var">x</span><span class="math-sup">n</span> + <span class="math-var">v</span><span class="math-sup">n+1/2</span> * Δ<span class="math-var">t</span>
+                                </div>
+                                <p class="text-sm text-slate-500 mt-2">Note: Velocity (<span class="math-var">v</span>) is updated based on the known electric field (<span class="math-var">E</span>) at step <span class="math-var">n</span>. The new position (<span class="math-var">x</span>) is then calculated directly.</p>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-semibold mb-3">Pros & Cons</h4>
+                                <ul class="pro-con-list">
+                                    <li><span class="icon pro-icon">✓</span><span><strong>Computationally Cheap:</strong> Each time step is very fast to calculate.</span></li>
+                                    <li><span class="icon pro-icon">✓</span><span><strong>Simple to Implement:</strong> The algorithm is direct and easy to code.</span></li>
+                                    <li><span class="icon con-icon">✗</span><span><strong>Strict Stability Constraints:</strong> Requires very small time steps (Δt) to avoid numerical instability, especially in dense plasmas.</span></li>
+                                    <li><span class="icon con-icon">✗</span><span><strong>Can be Inefficient:</strong> The need for tiny time steps can make overall simulation time very long for certain problems.</span></li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="mt-8">
+                            <h4 class="text-lg font-semibold mb-3">Algorithm Flow</h4>
+                            <div class="flow-step"><div class="flow-number">1</div><span>Gather forces on particles from fields at time <span class="math-var">t</span>.</span></div>
+                            <div class="flow-step"><div class="flow-number">2</div><span>Explicitly "push" particles to new positions and velocities at <span class="math-var">t</span> + Δ<span class="math-var">t</span>.</span></div>
+                            <div class="flow-step"><div class="flow-number">3</div><span>Calculate new charge and current densities from new particle positions.</span></div>
+                            <div class="flow-step"><div class="flow-number">4</div><span>Solve for fields at time <span class="math-var">t</span> + Δ<span class="math-var">t</span>.</span></div>
+                        </div>
+                    </article>
+
+                    <article id="implicit" class="tab-pane hidden">
+                        <h3 class="text-2xl font-bold text-sky-700 mb-4">Implicit Method (e.g., Crank-Nicolson)</h3>
+                        <p class="mb-6 text-slate-600">Implicit methods are more sophisticated. To calculate the state at the next time step (t + Δt), they use information from *both* the current step (t) and the future step (t + Δt) itself. This creates a system of coupled equations that must be solved simultaneously, often requiring matrix operations.</p>
+                        
+                        <div class="grid md:grid-cols-2 gap-8">
+                            <div>
+                                <h4 class="text-lg font-semibold mb-3">Mathematical Principle</h4>
+                                <div class="formula-box">
+                                    <span class="math-var">v</span><span class="math-sup">n+1</span> = <span class="math-var">v</span><span class="math-sup">n</span> + (<span class="math-var">q</span>/<span class="math-var">m</span>) * (<span class="math-var">E</span><span class="math-sup">n</span> + <span class="math-var">E</span><span class="math-sup">n+1</span>)/2 * Δ<span class="math-var">t</span><br>
+                                    <span class="math-var">x</span><span class="math-sup">n+1</span> = <span class="math-var">x</span><span class="math-sup">n</span> + (<span class="math-var">v</span><span class="math-sup">n</span> + <span class="math-var">v</span><span class="math-sup">n+1</span>)/2 * Δ<span class="math-var">t</span>
+                                </div>
+                                <p class="text-sm text-slate-500 mt-2">Note: The update depends on the future field <span class="math-var">E</span><span class="math-sup">n+1</span>, which is unknown. This requires solving a complex system of equations.</p>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-semibold mb-3">Pros & Cons</h4>
+                                <ul class="pro-con-list">
+                                    <li><span class="icon pro-icon">✓</span><span><strong>Numerically Stable:</strong> Allows for much larger time steps (Δt) without the simulation blowing up.</span></li>
+                                    <li><span class="icon pro-icon">✓</span><span><strong>Energy Conserving:</strong> Often better at conserving energy over long simulation times.</span></li>
+                                    <li><span class="icon con-icon">✗</span><span><strong>Computationally Expensive:</strong> Each time step is very slow due to the need to solve large matrix equations.</span></li>
+                                    <li><span class="icon con-icon">✗</span><span><strong>Complex to Implement:</strong> Requires advanced numerical linear algebra techniques.</span></li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="mt-8">
+                            <h4 class="text-lg font-semibold mb-3">Algorithm Flow</h4>
+                            <div class="flow-step"><div class="flow-number">1</div><span>Construct a large system of equations linking particle and field values at times <span class="math-var">t</span> and <span class="math-var">t</span> + Δ<span class="math-var">t</span>.</span></div>
+                            <div class="flow-step"><div class="flow-number">2</div><span>Solve this system simultaneously for all future positions, velocities, and fields. This is the computationally heavy step.</span></div>
+                            <div class="flow-step"><div class="flow-number">3</div><span>Update all system variables to time <span class="math-var">t</span> + Δ<span class="math-var">t</span>.</span></div>
+                        </div>
+                    </article>
+                    
+                    <article id="semi-implicit" class="tab-pane hidden">
+                        <h3 class="text-2xl font-bold text-sky-700 mb-4">Semi-Implicit Method</h3>
+                        <p class="mb-6 text-slate-600">Semi-implicit methods offer a compromise. They treat some parts of the system implicitly (usually the parts that cause instability) and other parts explicitly. This hybrid approach aims to relax the strict time step constraints of explicit methods without incurring the full computational cost of fully implicit methods.</p>
+                        
+                        <div class="grid md:grid-cols-2 gap-8">
+                            <div>
+                                <h4 class="text-lg font-semibold mb-3">Mathematical Principle</h4>
+                                <div class="formula-box">
+                                    // Implicit velocity update:<br>
+                                    (<span class="math-var">v</span><span class="math-sup">n+1</span> - <span class="math-var">v</span><span class="math-sup">n</span>)/Δ<span class="math-var">t</span> = (<span class="math-var">q</span>/<span class="math-var">m</span>)(<span class="math-var">E</span><span class="math-sup">n+1</span> + <span class="math-var">v</span><span class="math-sup">n+1</span> x <span class="math-var">B</span>)<br>
+                                    // Explicit position update:<br>
+                                    <span class="math-var">x</span><span class="math-sup">n+1</span> = <span class="math-var">x</span><span class="math-sup">n</span> + <span class="math-var">v</span><span class="math-sup">n+1</span> * Δ<span class="math-var">t</span>
+                                </div>
+                                <p class="text-sm text-slate-500 mt-2">Note: This is just one example. The key idea is mixing implicit and explicit calculations to optimize the process.</p>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-semibold mb-3">Pros & Cons</h4>
+                                <ul class="pro-con-list">
+                                    <li><span class="icon pro-icon">✓</span><span><strong>Good Balance:</strong> Offers a compromise between stability and computational cost.</span></li>
+                                    <li><span class="icon pro-icon">✓</span><span><strong>Relaxes Constraints:</strong> Allows for larger time steps than purely explicit methods.</span></li>
+                                    <li><span class="icon con-icon">✗</span><span><strong>More Complex than Explicit:</strong> Still requires more sophisticated implementation.</span></li>
+                                    <li><span class="icon con-icon">✗</span><span><strong>Not as Stable as Fully Implicit:</strong> May still have some numerical limitations that fully implicit methods do not.</span></li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="mt-8">
+                            <h4 class="text-lg font-semibold mb-3">Algorithm Flow</h4>
+                            <div class="flow-step"><div class="flow-number">1</div><span>Predict future fields/particle positions using an explicit step.</span></div>
+                            <div class="flow-step"><div class="flow-number">2</div><span>Use this prediction to implicitly calculate a corrected set of values for the most sensitive terms.</span></div>
+                            <div class="flow-step"><div class="flow-number">3</div><span>Update remaining terms explicitly using the corrected values.</span></div>
+                            <div class="flow-step"><div class="flow-number">4</div><span>Finalize all values for time <span class="math-var">t</span> + Δ<span class="math-var">t</span>.</span></div>
+                        </div>
+                    </article>
+
+                </div>
+            </section>
+
+            <section id="tradeoffs" class="mt-10">
+                <div class="bg-white p-6 md:p-8 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-2 text-center">The Fundamental Trade-Off: Stability vs. Performance</h2>
+                    <p class="text-slate-600 mb-8 text-center max-w-3xl mx-auto">
+                        This chart visualizes the core compromise when choosing a solver. Implicit methods allow for much larger, more stable time steps, but each step is computationally expensive. Explicit methods are fast per step but require tiny steps to remain stable. Semi-implicit methods sit in the middle.
+                    </p>
+                    <div class="chart-container">
+                        <canvas id="tradeoffChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <footer class="bg-slate-800 mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-slate-400">
+            <p>&copy; 2025 Interactive Guides. This application provides a conceptual overview for educational purposes.</p>
+        </div>
+    </footer>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabs = document.querySelectorAll('.tab-button');
+            const panes = document.querySelectorAll('.tab-pane');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const target = tab.getAttribute('data-tab');
+
+                    tabs.forEach(t => {
+                        t.classList.remove('active-tab');
+                        t.classList.add('inactive-tab');
+                    });
+                    tab.classList.remove('inactive-tab');
+                    tab.classList.add('active-tab');
+
+                    panes.forEach(pane => {
+                        if (pane.id === target) {
+                            pane.classList.remove('hidden');
+                            pane.classList.add('active');
+                        } else {
+                            pane.classList.add('hidden');
+                            pane.classList.remove('active');
+                        }
+                    });
+                });
+            });
+
+            const ctx = document.getElementById('tradeoffChart').getContext('2d');
+            const tradeoffChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Explicit', 'Semi-Implicit', 'Implicit'],
+                    datasets: [{
+                        label: 'Relative Max Stable Time Step (Δt)',
+                        data: [1, 15, 100],
+                        backgroundColor: 'rgba(14, 165, 233, 0.6)', // sky-500
+                        borderColor: 'rgba(14, 165, 233, 1)',
+                        borderWidth: 1
+                    }, {
+                        label: 'Relative Cost per Time Step',
+                        data: [1, 8, 50],
+                        backgroundColor: 'rgba(244, 63, 94, 0.6)', // rose-500
+                        borderColor: 'rgba(244, 63, 94, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: false,
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += context.parsed.y + 'x';
+                                    }
+                                    return label;
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'top',
+                        },
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            type: 'logarithmic',
+                            title: {
+                                display: true,
+                                text: 'Relative Factor (Log Scale)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
