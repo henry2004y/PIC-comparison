@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Guide: Photo-Ionization & Charge Exchange in PIC Codes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutrals (Stone background, Slate text, Blue accent) -->
+    <!-- Application Structure Plan: A tab-based single-page application is chosen to guide users through a complex technical topic in a structured, digestible manner. The flow is: Introduction -> Core Concepts (Physics) -> Step-by-Step Implementation (Algorithm) -> Interactive Visualization (Demonstration) -> Summary. This non-linear navigation allows both beginners to follow a logical path and experts to jump directly to sections of interest. Interactivity is focused on clarifying abstract concepts, such as letting users switch chart data to see different gas profiles and a simplified canvas animation to visualize the particle interactions, making the implementation steps more intuitive. -->
+    <!-- Visualization & Content Choices:
+    - Neutral Gas Profile: Report Info -> Spatial distribution of neutral gas. Goal -> Compare different profiles. Viz/Presentation -> Interactive Line Chart. Interaction -> Buttons to swap between Uniform, Gaussian, and Custom profiles. Justification -> Visually demonstrates a key input parameter for the simulation. Library -> Chart.js/Canvas.
+    - Cross-Section Data: Report Info -> Energy-dependent collision probability. Goal -> Inform about this physical data. Viz/Presentation -> Static Line Chart. Interaction -> None. Justification -> Provides essential context for the collision probability calculation. Library -> Chart.js/Canvas.
+    - Collision Processes (PI & CX): Report Info -> Particle interaction rules. Goal -> Organize/Inform. Viz/Presentation -> Diagrams made with HTML/CSS. Interaction -> Static visual aid. Justification -> Simplifies the abstract reaction formulas into clear visual representations. Library/Method -> Tailwind CSS.
+    - MCC Algorithm: Report Info -> The core Monte Carlo logic. Goal -> Organize/Explain the flow. Viz/Presentation -> Flowchart-style diagram. Interaction -> Static. Justification -> Breaks down the probabilistic decision-making process into easy-to-follow steps. Library/Method -> Tailwind CSS.
+    - Interactive Demo: Report Info -> The outcome of PI and CX events. Goal -> Engagement/Demonstration. Viz/Presentation -> 2D Canvas Animation. Interaction -> Buttons to trigger PI/CX events on simulated particles. Justification -> Provides a tangible, visual confirmation of what the code should be doing, reinforcing learning. Library/Method -> HTML Canvas API.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f5f5f4; /* stone-100 */
+            color: #292524; /* stone-800 */
+        }
+        .tab-btn {
+            transition: all 0.3s ease;
+        }
+        .tab-btn.active {
+            border-bottom-color: #3b82f6; /* blue-500 */
+            color: #3b82f6;
+            font-weight: 600;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .diagram-box {
+            border: 1px solid #d6d3d1; /* stone-300 */
+            background-color: #fafaf9; /* stone-50 */
+            border-radius: 0.5rem;
+            padding: 1rem;
+            text-align: center;
+        }
+        .arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #a8a29e; /* stone-400 */
+            margin: 0 1rem;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="min-h-screen">
+        <header class="bg-white shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <h1 class="text-3xl font-bold text-stone-900">Implementing Collision Models in PIC Codes</h1>
+                <p class="mt-1 text-stone-600">An Interactive Guide to Photo-Ionization and Charge Exchange</p>
+            </div>
+        </header>
+
+        <nav class="bg-white border-b border-stone-200 sticky top-0 z-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-center h-16 space-x-4 sm:space-x-8">
+                    <button class="tab-btn text-sm sm:text-base px-2 py-2 border-b-2 border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700" data-tab="intro">Introduction</button>
+                    <button class="tab-btn text-sm sm:text-base px-2 py-2 border-b-2 border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700" data-tab="concepts">Core Concepts</button>
+                    <button class="tab-btn text-sm sm:text-base px-2 py-2 border-b-2 border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700" data-tab="implementation">Implementation Steps</button>
+                    <button class="tab-btn text-sm sm:text-base px-2 py-2 border-b-2 border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700" data-tab="demo">Interactive Demo</button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            
+            <section id="intro" class="content-section space-y-6">
+                <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-3">What is this Guide?</h2>
+                    <p class="text-stone-700 leading-relaxed">
+                        Particle-in-Cell (PIC) simulations are powerful tools for modeling plasmas. However, many real-world scenarios involve interactions between charged particles (ions, electrons) and a background neutral gas. This guide provides a practical, step-by-step walkthrough for implementing two crucial collision processes: <span class="font-semibold text-blue-600">Photo-Ionization (PI)</span> and <span class="font-semibold text-blue-600">Charge Exchange (CX)</span>. These processes can significantly alter plasma dynamics, and accurately modeling them is key to predictive simulations. This interactive application breaks down the physics, outlines the necessary code logic using the Monte Carlo Collision (MCC) method, and provides visual demonstrations to solidify your understanding.
+                    </p>
+                </div>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-stone-800 mb-2">Why Model These Interactions?</h3>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700">
+                            <li><span class="font-semibold">Source of Plasma:</span> Photo-ionization is a primary mechanism for creating new ions and electrons, effectively acting as a plasma source that can sustain or initiate discharges.</li>
+                            <li><span class="font-semibold">Energy & Momentum Transfer:</span> Charge exchange transfers momentum from fast ions to the slow neutral gas, creating a population of fast neutrals and slow ions. This is a major energy loss mechanism for ions and a source of plasma drag.</li>
+                            <li><span class="font-semibold">Predictive Accuracy:</span> In applications like electric propulsion, astrophysics, and material processing, ignoring these effects leads to inaccurate predictions of plasma behavior, temperature, and device performance.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-stone-800 mb-2">Core Methodology: Monte Carlo Collisions</h3>
+                        <p class="text-stone-700 leading-relaxed">
+                            We will use the Monte Carlo Collision (MCC) technique. This is a probabilistic method that's well-suited for PIC codes. Instead of tracking every single particle, we treat PIC macroparticles as a sample and, for each particle in each timestep, we calculate the probability of it undergoing a collision. A random number is then used to determine if a collision actually occurs. This approach is computationally efficient and captures the statistical nature of collision processes accurately.
+                        </p>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="concepts" class="content-section space-y-6">
+                 <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-3">Understanding the Physics</h2>
+                    <p class="text-stone-700 leading-relaxed">
+                        Before diving into implementation, it's essential to understand the physical processes we're modeling. Photo-ionization is a creation process, adding new charged particles to the simulation. Charge exchange is a transformation process, altering the energy and momentum of existing particles without changing the total charge. Below, we break down each reaction.
+                    </p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4">Photo-Ionization (PI)</h3>
+                    <p class="text-stone-700 mb-4">
+                        Photo-ionization occurs when a photon ($$ \gamma $$) with sufficient energy strikes a neutral atom (A), stripping off an electron (e⁻) and leaving behind a positively charged ion (A⁺).
+                    </p>
+                    <div class="flex items-center justify-center flex-wrap">
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-blue-600">$$\gamma$$</span><br><span class="text-sm">(Photon)</span>
+                        </div>
+                        <div class="arrow">+</div>
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-stone-600">A</span><br><span class="text-sm">(Neutral Atom)</span>
+                        </div>
+                        <div class="arrow">→</div>
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-red-600">A⁺</span><br><span class="text-sm">(New Ion)</span>
+                        </div>
+                        <div class="arrow">+</div>
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-green-600">e⁻</span><br><span class="text-sm">(New Electron)</span>
+                        </div>
+                    </div>
+                     <p class="text-stone-700 mt-4">
+                        In a PIC code, this means a neutral particle is consumed, and a new ion-electron pair is created at its location. The new particles typically have low initial energy (thermal energy of the gas).
+                    </p>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4">Charge Exchange (CX)</h3>
+                    <p class="text-stone-700 mb-4">
+                        Charge exchange is a collision between an energetic ion (A⁺<sub>fast</sub>) and a slow-moving neutral atom (A<sub>slow</sub>). The ion "steals" an electron from the neutral, resulting in a slow ion and a fast neutral.
+                    </p>
+                    <div class="flex items-center justify-center flex-wrap">
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-red-600">A⁺<sub>fast</sub></span><br><span class="text-sm">(Fast Ion)</span>
+                        </div>
+                        <div class="arrow">+</div>
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-stone-600">A<sub>slow</sub></span><br><span class="text-sm">(Slow Neutral)</span>
+                        </div>
+                        <div class="arrow">→</div>
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-red-600">A⁺<sub>slow</sub></span><br><span class="text-sm">(Slow Ion)</span>
+                        </div>
+                        <div class="arrow">+</div>
+                        <div class="diagram-box">
+                            <span class="font-mono text-lg text-stone-600">A<sub>fast</sub></span><br><span class="text-sm">(Fast Neutral)</span>
+                        </div>
+                    </div>
+                    <p class="text-stone-700 mt-4">
+                        In a PIC simulation, the effect is that the ion macroparticle's velocity is replaced with a velocity sampled from the neutral gas's thermal distribution. The neutral is consumed, but a new fast neutral is created (which is usually not tracked). Effectively, the ion suddenly "stops" and a new cold ion appears in its place.
+                    </p>
+                </div>
+            </section>
+            
+            <section id="implementation" class="content-section space-y-6">
+                <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-3">Step-by-Step Implementation Guide</h2>
+                    <p class="text-stone-700 leading-relaxed">
+                        Implementing the Monte Carlo Collision model involves several key steps that are performed within the main PIC loop for each relevant particle. This section breaks down the process from defining the environment to executing the collision logic. The core idea is to calculate a collision probability for each particle at each timestep and then use a random number to decide if a collision occurs.
+                    </p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-stone-800 mb-2">Step 1: Define the Neutral Gas Profile</h3>
+                        <p class="text-stone-700 mb-4">The collision probability depends on the local density of neutral atoms, $$n_n$$. You must define this density field on your simulation grid. It can be uniform, or vary spatially (e.g., a Gaussian plume from a gas inlet). This profile is a critical input to your simulation.</p>
+                        <div class="chart-container">
+                            <canvas id="neutralGasChart"></canvas>
+                        </div>
+                        <div class="flex justify-center space-x-2 mt-4">
+                            <button id="profile-uniform" class="px-4 py-2 text-sm font-medium text-white bg-blue-500 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">Uniform</button>
+                            <button id="profile-gaussian" class="px-4 py-2 text-sm font-medium text-stone-700 bg-stone-200 rounded-md hover:bg-stone-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-stone-400">Gaussian Plume</button>
+                            <button id="profile-custom" class="px-4 py-2 text-sm font-medium text-stone-700 bg-stone-200 rounded-md hover:bg-stone-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-stone-400">Step Function</button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-stone-800 mb-2">Step 2: Load Collision Cross-Section Data</h3>
+                        <p class="text-stone-700 mb-4">The "cross-section", $$ \sigma(E) $$, represents the effective target area for a collision. It is a function of the projectile particle's energy. Larger cross-sections mean higher collision probability. You will need to find tabulated data for the specific reaction (e.g., Ar⁺ on Ar for charge exchange) and load it into your code, typically as an array or lookup table.</p>
+                        <div class="chart-container">
+                            <canvas id="crossSectionChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-stone-800 mb-2">Step 3: Calculate Collision Probability (The MCC Logic)</h3>
+                        <p class="text-stone-700 mb-4">For each particle in each timestep $$ \Delta t $$, the probability $$ P $$ of it undergoing a collision is calculated. This is the core of the MCC method. For a single collision process, the formula is:</p>
+                        <div class="bg-stone-100 p-4 rounded-md text-center text-lg font-mono text-stone-800 my-4">
+                            P = 1 - exp(-n_n \cdot \sigma(E) \cdot v \cdot \Delta t)
+                        </div>
+                        <p class="text-stone-700 mb-4">Where $$ v $$ is the particle's speed and $$ E $$ is its kinetic energy. In the PIC loop, for each particle:</p>
+                        
+                        <div class="grid md:grid-cols-3 gap-4 text-center">
+                            <div class="p-4 bg-stone-50 rounded-lg border">
+                                <div class="text-2xl font-bold text-blue-600">1</div>
+                                <h4 class="font-semibold mt-2">Calculate P</h4>
+                                <p class="text-sm text-stone-600 mt-1">Get local $$ n_n $$, particle velocity $$ v $$, and lookup $$ \sigma(E) $$. Compute the probability P.</p>
+                            </div>
+                             <div class="p-4 bg-stone-50 rounded-lg border">
+                                <div class="text-2xl font-bold text-blue-600">2</div>
+                                <h4 class="font-semibold mt-2">Get Random Number</h4>
+                                <p class="text-sm text-stone-600 mt-1">Generate a uniform random number R between 0 and 1.</p>
+                            </div>
+                             <div class="p-4 bg-stone-50 rounded-lg border">
+                                <div class="text-2xl font-bold text-blue-600">3</div>
+                                <h4 class="font-semibold mt-2">Compare</h4>
+                                <p class="text-sm text-stone-600 mt-1">If R < P, a collision occurs! Proceed to the next step. Otherwise, do nothing and move to the next particle.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-stone-800 mb-2">Step 4: Execute the Collision Outcome</h3>
+                        <p class="text-stone-700 mb-4">If a collision is flagged to occur, you modify the particle properties according to the physics.</p>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                <h4 class="font-semibold text-blue-800">For Photo-Ionization (PI):</h4>
+                                 <p class="text-sm text-blue-700 mt-2">This process is often handled differently, not on a per-particle basis. Instead, you calculate the total number of new ion-electron pairs to create in each cell per timestep based on photon flux and neutral density. Then:</p>
+                                <ul class="list-disc list-inside mt-2 text-sm text-blue-700 space-y-1">
+                                    <li>Create new electron and ion macroparticles.</li>
+                                    <li>Place them at a random position within the cell.</li>
+                                    <li>Assign them velocities from a thermal (Maxwellian) distribution corresponding to the neutral gas temperature.</li>
+                                </ul>
+                            </div>
+                            <div class="p-4 bg-red-50 rounded-lg border border-red-200">
+                                <h4 class="font-semibold text-red-800">For Charge Exchange (CX):</h4>
+                                <p class="text-sm text-red-700 mt-2">This applies to an existing ion macroparticle that was flagged for collision.</p>
+                                <ul class="list-disc list-inside mt-2 text-sm text-red-700 space-y-1">
+                                    <li>The colliding ion macroparticle is kept.</li>
+                                    <li>Its velocity vector ($$ v_x, v_y, v_z $$) is deleted.</li>
+                                    <li>It is assigned a new velocity vector sampled from the thermal distribution of the background neutral gas.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="demo" class="content-section space-y-6">
+                 <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-3">Simple Interactive Demonstration</h2>
+                    <p class="text-stone-700 leading-relaxed">
+                        To make these concepts more concrete, this is a simplified 2D visualization. You can see ions, electrons, and neutral particles moving in a box. Use the buttons to manually trigger a Photo-Ionization or Charge Exchange event. This helps visualize the "before and after" state of the particles as described in the implementation steps. The simulation will pause when an event is triggered to highlight the change.
+                    </p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <div class="w-full aspect-video bg-stone-800 rounded-md border-4 border-stone-300">
+                        <canvas id="demoCanvas"></canvas>
+                    </div>
+                    <div class="flex flex-wrap justify-center items-center gap-4 mt-4">
+                        <div class="flex items-center space-x-2 text-sm"><div class="w-3 h-3 rounded-full bg-red-500"></div><span>Ion</span></div>
+                        <div class="flex items-center space-x-2 text-sm"><div class="w-3 h-3 rounded-full bg-green-500"></div><span>Electron</span></div>
+                        <div class="flex items-center space-x-2 text-sm"><div class="w-3 h-3 rounded-full bg-blue-500"></div><span>Neutral</span></div>
+                        <div class="w-full md:w-auto flex justify-center gap-4 mt-2 md:mt-0 md:ml-8">
+                             <button id="pi-trigger" class="px-4 py-2 font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700">Trigger Photo-Ionization</button>
+                             <button id="cx-trigger" class="px-4 py-2 font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700">Trigger Charge Exchange</button>
+                             <button id="resume-sim" class="px-4 py-2 font-semibold text-stone-800 bg-stone-200 rounded-lg hover:bg-stone-300">Resume Animation</button>
+                        </div>
+                    </div>
+                     <div id="event-log" class="mt-4 p-3 bg-stone-100 rounded-md text-center text-stone-700 h-10">
+                        Animation running...
+                    </div>
+                </div>
+            </section>
+            
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabs = document.querySelectorAll('.tab-btn');
+            const sections = document.querySelectorAll('.content-section');
+            const eventLog = document.getElementById('event-log');
+
+            function showTab(tabId) {
+                sections.forEach(section => {
+                    if (section.id === tabId) {
+                        section.classList.add('active');
+                    } else {
+                        section.classList.remove('active');
+                    }
+                });
+                tabs.forEach(tab => {
+                    if (tab.dataset.tab === tabId) {
+                        tab.classList.add('active');
+                    } else {
+                        tab.classList.remove('active');
+                    }
+                });
+            }
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    showTab(tab.dataset.tab);
+                });
+            });
+
+            showTab('intro');
+
+            const makeChartLabel = (str) => {
+                if (str.length > 16) {
+                    return str.substring(0, 16) + '...';
+                }
+                return str;
+            }
+
+            let neutralGasChartInstance;
+            const neutralGasCanvas = document.getElementById('neutralGasChart').getContext('2d');
+            const chartData = {
+                labels: Array.from({ length: 50 }, (_, i) => (i * 2).toFixed(1)),
+                uniform: Array(50).fill(1e18),
+                gaussian: Array.from({ length: 50 }, (_, i) => {
+                    const x = (i - 25) / 10;
+                    return 2e18 * Math.exp(-0.5 * x * x);
+                }),
+                custom: Array.from({ length: 50 }, (_, i) => i < 25 ? 1.5e18 : 0.5e18),
+            };
+
+            const renderNeutralGasChart = (profile) => {
+                if (neutralGasChartInstance) {
+                    neutralGasChartInstance.destroy();
+                }
+                neutralGasChartInstance = new Chart(neutralGasCanvas, {
+                    type: 'line',
+                    data: {
+                        labels: chartData.labels,
+                        datasets: [{
+                            label: 'Neutral Density (m⁻³)',
+                            data: chartData[profile],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Density (m⁻³)'
+                                },
+                                ticks: {
+                                    callback: value => value.toExponential(1)
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Position (cm)'
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => `Density: ${context.parsed.y.toExponential(2)} m⁻³`
+                                }
+                            }
+                        }
+                    }
+                });
+            };
+
+            document.getElementById('profile-uniform').addEventListener('click', () => renderNeutralGasChart('uniform'));
+            document.getElementById('profile-gaussian').addEventListener('click', () => renderNeutralGasChart('gaussian'));
+            document.getElementById('profile-custom').addEventListener('click', () => renderNeutralGasChart('custom'));
+            renderNeutralGasChart('uniform');
+
+            const crossSectionCanvas = document.getElementById('crossSectionChart').getContext('2d');
+            const crossSectionData = {
+                energies: [1, 5, 10, 20, 50, 100, 200, 500, 1000],
+                crossSections: [7.0, 6.8, 6.5, 6.0, 5.2, 4.5, 3.8, 3.0, 2.5].map(v => v * 1e-19)
+            };
+            new Chart(crossSectionCanvas, {
+                type: 'line',
+                data: {
+                    labels: crossSectionData.energies,
+                    datasets: [{
+                        label: 'Ar⁺-Ar CX Cross Section (m²)',
+                        data: crossSectionData.crossSections,
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            type: 'logarithmic',
+                            title: {
+                                display: true,
+                                text: 'Cross Section (m²)'
+                            },
+                            ticks: {
+                                callback: value => value.toExponential(1)
+                            }
+                        },
+                        x: {
+                            type: 'logarithmic',
+                            title: {
+                                display: true,
+                                text: 'Ion Energy (eV)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                         tooltip: {
+                            callbacks: {
+                                title: (context) => `Energy: ${context[0].label} eV`,
+                                label: (context) => `σ: ${context.parsed.y.toExponential(2)} m²`
+                            }
+                        }
+                    }
+                }
+            });
+
+
+            const canvas = document.getElementById('demoCanvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            let animationFrameId;
+            let isPaused = false;
+
+            function resizeCanvas() {
+                const container = canvas.parentElement;
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+            }
+
+            function initParticles() {
+                particles = [];
+                for (let i = 0; i < 15; i++) {
+                    particles.push(createParticle('neutral'));
+                }
+                for (let i = 0; i < 5; i++) {
+                    particles.push(createParticle('ion'));
+                }
+                for (let i = 0; i < 5; i++) {
+                    particles.push(createParticle('electron'));
+                }
+            }
+
+            function createParticle(type) {
+                const p = {
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    type: type,
+                    radius: type === 'neutral' ? 5 : (type === 'ion' ? 6 : 3),
+                    color: type === 'neutral' ? '#3b82f6' : (type === 'ion' ? '#ef4444' : '#22c55e'),
+                    originalColor: type === 'neutral' ? '#3b82f6' : (type === 'ion' ? '#ef4444' : '#22c55e'),
+                    highlight: false
+                };
+                
+                let speed;
+                if (type === 'ion') speed = 2;
+                else if (type === 'electron') speed = 4;
+                else speed = 0.5;
+
+                const angle = Math.random() * 2 * Math.PI;
+                p.vx = Math.cos(angle) * speed;
+                p.vy = Math.sin(angle) * speed;
+                
+                return p;
+            }
+            
+            function animate() {
+                if (!isPaused) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    particles.forEach(p => {
+                        p.x += p.vx;
+                        p.y += p.vy;
+
+                        if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+                        if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                        ctx.fillStyle = p.highlight ? 'yellow' : p.color;
+                        ctx.fill();
+                        if (p.highlight) {
+                             ctx.strokeStyle = p.originalColor;
+                             ctx.lineWidth = 2;
+                             ctx.stroke();
+                        }
+                    });
+                }
+                animationFrameId = requestAnimationFrame(animate);
+            }
+            
+            function triggerPI() {
+                isPaused = true;
+                eventLog.textContent = 'EVENT: Photo-Ionization. A neutral becomes an ion/electron pair.';
+                
+                particles.forEach(p => p.highlight = false);
+                
+                const neutralIndex = particles.findIndex(p => p.type === 'neutral');
+                if (neutralIndex > -1) {
+                    const neutral = particles[neutralIndex];
+                    neutral.highlight = true;
+
+                    setTimeout(() => {
+                        particles.splice(neutralIndex, 1);
+                        const newIon = createParticle('ion');
+                        newIon.x = neutral.x;
+                        newIon.y = neutral.y;
+                        newIon.highlight = true;
+                        
+                        const newElectron = createParticle('electron');
+                        newElectron.x = neutral.x + 10;
+                        newElectron.y = neutral.y + 10;
+                        newElectron.highlight = true;
+                        
+                        particles.push(newIon, newElectron);
+                    }, 1000);
+                } else {
+                     eventLog.textContent = 'No neutrals left to ionize.';
+                }
+            }
+
+            function triggerCX() {
+                isPaused = true;
+                eventLog.textContent = 'EVENT: Charge Exchange. A fast ion becomes a slow ion.';
+                
+                particles.forEach(p => p.highlight = false);
+
+                const ionIndex = particles.findIndex(p => p.type === 'ion');
+                const neutralIndex = particles.findIndex(p => p.type === 'neutral');
+
+                if (ionIndex > -1 && neutralIndex > -1) {
+                    const ion = particles[ionIndex];
+                    const neutral = particles[neutralIndex];
+                    
+                    ion.highlight = true;
+                    neutral.highlight = true;
+
+                    setTimeout(() => {
+                        const thermalSpeed = 0.5;
+                        const angle = Math.random() * 2 * Math.PI;
+                        ion.vx = Math.cos(angle) * thermalSpeed;
+                        ion.vy = Math.sin(angle) * thermalSpeed;
+                        
+                        particles.splice(neutralIndex, 1);
+                        ion.highlight = true;
+                        neutral.highlight = false;
+                        
+                        setTimeout(() => { ion.highlight = false; }, 1500);
+
+                    }, 1000);
+                } else {
+                     eventLog.textContent = 'Need at least one ion and one neutral for CX.';
+                }
+            }
+            
+            function resume() {
+                isPaused = false;
+                eventLog.textContent = 'Animation running...';
+                particles.forEach(p => p.highlight = false);
+                initParticles();
+            }
+
+            document.getElementById('pi-trigger').addEventListener('click', triggerPI);
+            document.getElementById('cx-trigger').addEventListener('click', triggerCX);
+            document.getElementById('resume-sim').addEventListener('click', resume);
+
+            window.addEventListener('resize', resizeCanvas);
+            
+            resizeCanvas();
+            initParticles();
+            animate();
+            
+            if (typeof MathJax !== 'undefined') {
+                MathJax.typeset();
+            }
+        });
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</body>
+</html>
